@@ -1,0 +1,22 @@
+{
+ "name": "Knights of the Empty Throne",
+ "short_name": "Empty Throne",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#07080f",
+ "theme_color": "#07080f",
+ "icons": [
+  {
+   "src": "icon180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icon512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

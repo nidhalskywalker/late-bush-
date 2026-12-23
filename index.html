@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Knights of the Empty Throne</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Empty Throne">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#07080f">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon180.png">
+<link rel="icon" href="icon180.png">
+<style>#turn{display:none}@media (orientation:portrait) and (pointer:coarse){#turn{display:flex;position:fixed;inset:0;z-index:9;background:#07080f;color:#f5c04a;font:600 22px sans-serif;align-items:center;justify-content:center;text-align:center;padding:40px}}</style><script>addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.id='turn';d.textContent='Turn your phone sideways: a throne needs room.';document.body.appendChild(d)})</script>
+<style>
+html, body { margin: 0; height: 100%; background: #07080f; color: #e9e4d8; overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0;
+	font: 17px/1.45 -apple-system, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+canvas { display: block; touch-action: none; outline: none; }
+#door { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; text-align: center;
+	padding: 20px max(70px, env(safe-area-inset-left)); background: #07080f; }
+#door img { width: 84px; border-radius: 18px; }
+#door h1 { margin: 0; font-size: 24px; color: #f5c04a; }
+#door p { margin: 0; max-width: 34em; }
+button { font: 600 18px -apple-system, sans-serif; color: #1a1206; background: #f5c04a; border: 0; border-radius: 12px; padding: 13px 28px; }
+button.quiet { background: none; color: #b9b2a2; font-weight: 400; font-size: 15px; padding: 6px; text-decoration: underline; }
+progress { width: min(420px, 70vw); accent-color: #f5c04a; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="door">
+	<img src="icon180.png" alt="">
+	<h1 id="title">Knights of the Empty Throne</h1>
+	<p id="words"></p>
+	<progress id="bar" max="1" value="0" hidden></progress>
+	<button id="yes" hidden></button>
+	<button id="no" class="quiet" hidden></button>
+</div>
+<script src="index.js?v=e2a008f36b6f"></script>
+<script src="store.js?v=e2a008f36b6f"></script>
+<script>
+const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "index", "experimentalVK": true, "fileSizes": {"index.pck": 175447608, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4}, PARTS = {"files": {"index.pck": ["index.pck.bdf87c143282.bin", "index.pck.f2be55c46d68.bin", "index.pck.9871067a091a.bin", "index.pck.5aa2390a16c3.bin", "index.pck.4197a270fb4b.bin", "index.pck.8e81a0d5075e.bin", "index.pck.ac6b75284456.bin", "index.pck.7faf1862add6.bin", "index.pck.494fbcd5fac0.bin"], "index.wasm": ["index.wasm.459781a60287.bin", "index.wasm.417846fb646a.bin"]}, "size": {"index.pck.bdf87c143282.bin": 20000000, "index.pck.f2be55c46d68.bin": 20000000, "index.pck.9871067a091a.bin": 20000000, "index.pck.5aa2390a16c3.bin": 20000000, "index.pck.4197a270fb4b.bin": 20000000, "index.pck.8e81a0d5075e.bin": 20000000, "index.pck.ac6b75284456.bin": 20000000, "index.pck.7faf1862add6.bin": 20000000, "index.pck.494fbcd5fac0.bin": 15447608, "index.wasm.459781a60287.bin": 20000000, "index.wasm.417846fb646a.bin": 12012415}, "small": ["index.js", "index.audio.position.worklet.js", "index.audio.worklet.js", "LICENSES.txt", "store.js", "icon180.png", "icon512.png", "app.webmanifest"]}, BUILD = 'e2a008f36b6f';
+const at = (name) => new URL(name, new URL('./', location.href)).href;
+const el = (id) => document.getElementById(id);
+const all = Object.values(PARTS.files).flat();
+const plain = window.fetch.bind(window);
+const mega = (n) => Math.round(n / 1e6);
+
+function say(words, yes, no) {
+	el('words').textContent = words;
+	for (const [id, label] of [['yes', yes], ['no', no]]) {
+		el(id).hidden = !label;
+		el(id).textContent = label || '';
+	}
+	return new Promise((done) => { el('yes').onclick = () => done(true); el('no').onclick = () => done(false); });
+}
+
+async function missing() {
+	const have = new Set(await store.keys());
+	return [...all, ...PARTS.small.map((f) => BUILD + '/' + f)].filter((f) => !have.has(f));
+}
+
+/// Fetches what is not on the phone yet. What arrived stays, so an interrupted download goes on where it stopped.
+async function download() {
+	const list = await missing(), total = all.reduce((n, f) => n + PARTS.size[f], 0);
+	let done = total - list.reduce((n, f) => n + (PARTS.size[f] || 0), 0);
+	const show = () => { el('bar').hidden = false; el('bar').value = done / total; el('words').textContent = `Saving the game on this phone: ${mega(done)} of ${mega(total)} MB. Keep this page open.`; };
+	show();
+	const next = async () => {
+		for (let f; (f = list.shift());) {
+			const r = await plain(PARTS.size[f] ? at(f) : at(f.split('/')[1]) + '?v=' + BUILD, {cache: 'no-store'});
+			if (!r.ok) throw new Error(`${f}: ${r.status}`);
+			const data = await r.arrayBuffer();
+			if (PARTS.size[f] && data.byteLength !== PARTS.size[f]) throw new Error(`${f} is not complete`);
+			await store.put(f, data);
+			done += PARTS.size[f] || 0;
+			show();
+		}
+	};
+	await Promise.all([next(), next()]);
+	// The page comes last: only a complete version may replace the one before.
+	const text = await (await plain(at('./'), {cache: 'no-store'})).text();
+	if (!text.includes(BUILD)) throw new Error('A newer version came out meanwhile. Please open the game again.');
+	await store.put('page', {version: BUILD, text});
+	await store.drop((await store.keys()).filter((k) => k !== 'page' && !all.includes(k) && !k.startsWith(BUILD + '/')));
+	el('bar').hidden = true;
+}
+
+/// The engine asks for two large files; they are put together from their parts.
+window.fetch = async (what, options) => {
+	const name = new URL(what.url || what, location.href).pathname.split('/').pop(), parts = PARTS.files[name];
+	if (!parts) return plain(what, options);
+	let i = 0;
+	const body = new ReadableStream({async pull(out) {
+		if (i === parts.length) return out.close();
+		const part = parts[i++];
+		let data = await store.get(part).catch(() => null);
+		if (!data) {
+			const r = await plain(at(part));
+			if (!r.ok) throw new Error(`${part}: ${r.status}`);
+			data = await r.arrayBuffer();
+		}
+		out.enqueue(new Uint8Array(data));
+	}});
+	return new Response(body, {headers: {'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream', 'Content-Length': CONFIG.fileSizes[name]}});
+};
+
+async function play() {
+	el('bar').hidden = false;
+	say('Loading...');
+	await new Engine({...CONFIG, canvas: el('canvas'), serviceWorker: undefined}).startGame({onProgress: (now, total) => { const bar = el('bar'); if (total && bar) bar.value = now / total; }});
+	el('door').remove();
+}
+
+async function open() {
+	const app = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+	const apple = /iPhone|iPad/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+	if (!window.indexedDB || !navigator.serviceWorker) {
+		if (await say('This page cannot be saved here: that needs a secure address (https). You can still play while you are online.', 'Play online')) return play();
+	}
+	await navigator.serviceWorker.register('sw.js');
+	if (apple && !app) {
+		// The app on the home screen keeps its own files: downloading here would be for nothing.
+		if (await say('To play offline, put the game on your home screen first: tap Share, then "Add to Home Screen". Then open it from there.', '', 'Play here now, only online') === false) return play();
+	}
+	let again = false;
+	for (let kept; !(kept = await store.get('page')) || kept.version !== BUILD || (await missing()).length;) {
+		const go = again || await say(kept ? 'There is a new version.' : `The game is saved on this phone once, ${mega(all.reduce((n, f) => n + PARTS.size[f], 0))} MB. Better use Wi-Fi. After that you can play without internet.`,
+			kept ? 'Get the new version' : 'Save the game', kept ? 'Play the old one' : '');
+		if (!go) return location.replace(at('./?kept'));
+		el('yes').hidden = el('no').hidden = true;
+		try {
+			await download();
+		} catch (err) {
+			el('bar').hidden = true;
+			again = await say(`The download stopped (${err.message}). What has arrived is kept.`, 'Try again');
+		}
+	}
+	// Ask the phone not to clear the game away when space gets tight.
+	if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+	return play();
+}
+open().catch((err) => { console.error(err); say('Something went wrong: ' + (err.message || err), 'Start again').then(() => location.reload()); });
+</script>
+</body>
+</html>
